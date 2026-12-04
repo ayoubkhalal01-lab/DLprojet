@@ -1,0 +1,8 @@
+# Dépendances Python du projet DLprojet
+# -----------------------------------------------------------------------------
+# Aucune dépendance n'est encore déclarée car aucun script Python ou notebook
+# contenant des imports n'est présent dans le dépôt à ce stade.
+#
+# Ajouter ici uniquement les bibliothèques réellement utilisées dans src/ et
+# notebooks/ (avec versions épinglées si possible), par exemple lors de
+# l'implémentation du prétraitement et des modèles de Deep Learning.

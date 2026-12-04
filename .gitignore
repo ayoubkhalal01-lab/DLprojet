@@ -1,0 +1,119 @@
+# =============================================================================
+# Python
+# =============================================================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# =============================================================================
+# Environnements virtuels & variables d'environnement
+# =============================================================================
+.venv/
+venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+.env
+.env.*
+!.env.example
+
+# =============================================================================
+# Jupyter Notebook
+# =============================================================================
+.ipynb_checkpoints/
+*/.ipynb_checkpoints/
+profile_default/
+ipython_config.py
+
+# =============================================================================
+# Données et datasets volumineux
+# =============================================================================
+# Ignorer les fichiers de données brutes et prétraitées (hors structure et docs)
+data/raw/*
+data/processed/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+!data/**/README.md
+
+# Formats de datasets / archives volumineuses
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.gz
+*.bz2
+*.xz
+*.7z
+*.rar
+*.parquet
+*.feather
+*.h5
+*.hdf5
+*.npy
+*.npz
+*.tfrecord
+*.lmdb
+
+# =============================================================================
+# Modèles et checkpoints de Deep Learning volumineux
+# =============================================================================
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.onnx
+*.pb
+*.tflite
+*.weights
+*.pkl
+*.joblib
+checkpoints/
+saved_models/
+runs/
+mlruns/
+wandb/
+
+# =============================================================================
+# Fichiers temporaires, logs et systèmes / IDE
+# =============================================================================
+*.tmp
+*.temp
+*.bak
+*.swp
+*.swo
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# =============================================================================
+# Toujours conserver la documentation, les scripts et les ressources
+# =============================================================================
+!README.md
+!**/README.md
+!*.md
+!*.py
+!.gitkeep
