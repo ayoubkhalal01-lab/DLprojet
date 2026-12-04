@@ -70,6 +70,7 @@ DLprojet/
 ### Accès rapides pour l'équipe
 
 - **Registre des sources de données** : [resources/data_sources/sources_de_donnees.md](resources/data_sources/sources_de_donnees.md)
+- **Évaluation des sources financières** : [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md)
 - **Gestion des données** : [data/README.md](data/README.md)
 - **Liens utiles** : [resources/useful_links.md](resources/useful_links.md)
 - **Documentation** : [project_description.md](docs/project_description.md) · [methodology.md](docs/methodology.md) · [architecture.md](docs/architecture.md) · [references.md](docs/references.md)
