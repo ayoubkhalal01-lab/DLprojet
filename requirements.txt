@@ -1,8 +1,11 @@
 # Dépendances Python du projet DLprojet
 # -----------------------------------------------------------------------------
-# Aucune dépendance n'est encore déclarée car aucun script Python ou notebook
-# contenant des imports n'est présent dans le dépôt à ce stade.
-#
-# Ajouter ici uniquement les bibliothèques réellement utilisées dans src/ et
-# notebooks/ (avec versions épinglées si possible), par exemple lors de
-# l'implémentation du prétraitement et des modèles de Deep Learning.
+numpy>=2.0.0
+pandas>=2.2.0
+scipy>=1.14.0
+scikit-learn>=1.5.0
+matplotlib>=3.9.0
+seaborn>=0.13.0
+pyarrow>=18.0.0
+requests>=2.31.0
+yfinance>=0.2.50

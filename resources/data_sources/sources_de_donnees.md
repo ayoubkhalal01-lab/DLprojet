@@ -8,7 +8,7 @@ Ce document centralise les sources de données identifiées dans le cadre du pro
 
 | ID | Nom du dataset | Source / Organisme | Lien direct | Type de données | Période | Nombre d'observations | Format | Licence | Statut | Remarques |
 |---|---|---|---|---|---|---|---|---|---|---|
-| DS-001 | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter | À étudier | À compléter |
+| DS-001 | S&P 500 Daily OHLCV (`^GSPC`) | Yahoo Finance (`yfinance` / Chart API) | https://finance.yahoo.com/quote/%5EGSPC/ | Série temporelle financière journalière (OHLCV) | 1985-01-02 à 2026-12-07 (EOD complet) | 10 564 (EOD) / 10 504 (model-ready) | CSV / Parquet | Usage académique / recherche non commerciale | Validée | Collecté dans `data/raw/` et nettoyé sans fuite dans `data/processed/` (`2023-05-24` volume nul imputé causalement) |
 | DS-002 | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter | À compléter | À étudier | À compléter |
 
 ## 2. Informations à renseigner pour chaque source
