@@ -29,6 +29,7 @@ wheels/
 # Environnements virtuels & variables d'environnement
 # =============================================================================
 .venv/
+.venv311/
 venv/
 env/
 ENV/
@@ -37,6 +38,7 @@ venv.bak/
 .env
 .env.*
 !.env.example
+.streamlit/secrets.toml
 
 # =============================================================================
 # Jupyter Notebook
@@ -88,6 +90,9 @@ data/processed/*
 *.weights
 *.pkl
 *.joblib
+!models/feature_scaler.pkl
+!models/target_scaler.pkl
+!models/lstm_vol_model.keras
 checkpoints/
 saved_models/
 runs/
