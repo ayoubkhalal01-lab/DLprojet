@@ -1,3 +1,13 @@
+---
+title: S&P 500 LSTM & EVT Risk Monitor API
+emoji: 📈
+colorFrom: blue
+colorTo: indigo
+sdk: docker
+app_port: 7860
+suggested_hardware: cpu-basic
+---
+
 # DLprojet
 
 Dépôt GitHub officiel du projet : https://github.com/ayoubkhalal01-lab/DLprojet
