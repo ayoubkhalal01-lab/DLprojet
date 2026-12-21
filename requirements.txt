@@ -1,11 +1,14 @@
-# Dépendances Python du projet DLprojet (compatible Render Python 3.11 & mémoire limitée)
+# Dépendances Python du projet DLprojet (compatible Python 3.11/3.12 & mémoire limitée)
 numpy>=1.26.0,<2.1.0
 pandas>=2.2.0,<3.0.0
-streamlit>=1.40.0
-altair>=5.0.0
-websockets>=13.0
-requests>=2.31.0
 scikit-learn>=1.4.0,<1.7.0
 joblib>=1.3.0
 tensorflow-cpu>=2.16.0,<2.19.0
+websockets>=13.0
+requests>=2.31.0
 yfinance>=0.2.40
+fastapi>=0.115.0
+uvicorn[standard]>=0.30.0
+pydantic>=2.9.0
+streamlit>=1.40.0
+altair>=5.0.0
