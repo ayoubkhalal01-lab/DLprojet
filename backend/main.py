@@ -6,6 +6,7 @@ import asyncio
 from contextlib import asynccontextmanager
 import hmac
 import os
+import threading
 from typing import Any
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, WebSocket, WebSocketDisconnect, status
@@ -26,6 +27,9 @@ from backend.service import RiskMonitorService
 def _get_cors_origins() -> list[str]:
     raw = os.getenv("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")
     origins = [o.strip() for o in raw.split(",") if o.strip()]
+    vercel_url = os.getenv("VERCEL_URL", "").strip()
+    if vercel_url:
+        origins.append(f"https://{vercel_url}")
     return origins or ["http://localhost:3000"]
 
 
@@ -50,13 +54,27 @@ def _require_eod_admin_token(
         )
 
 
+_service_lock = threading.Lock()
+
+
 def create_app(service: RiskMonitorService | None = None) -> FastAPI:
     """Application factory enabling clean dependency injection for tests and production."""
 
+    def _get_or_init_service(target_app: FastAPI) -> RiskMonitorService:
+        svc = getattr(target_app.state, "risk_service", None)
+        if svc is not None:
+            return svc
+        with _service_lock:
+            svc = getattr(target_app.state, "risk_service", None)
+            if svc is None:
+                is_vercel = os.getenv("VERCEL") == "1"
+                svc = service or RiskMonitorService(start_ws=not is_vercel)
+                target_app.state.risk_service = svc
+            return svc
+
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        svc = service or RiskMonitorService()
-        app.state.risk_service = svc
+        svc = _get_or_init_service(app)
         svc.start()
         try:
             yield
@@ -79,7 +97,7 @@ def create_app(service: RiskMonitorService | None = None) -> FastAPI:
     )
 
     def get_service() -> RiskMonitorService:
-        return app.state.risk_service
+        return _get_or_init_service(app)
 
     @app.get("/api/health", response_model=HealthResponse)
     def api_health(svc: RiskMonitorService = Depends(get_service)) -> dict[str, Any]:

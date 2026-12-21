@@ -1,0 +1,20 @@
+# Exclude non-backend files from Vercel backend-only deployment
+frontend/
+hf_space/
+notebooks/
+resources/
+results/
+scripts/
+tests/
+docs/
+app.py
+render.yaml
+Dockerfile
+.streamlit/
+.venv/
+.venv311/
+__pycache__/
+*.pyc
+.git/
+.env
+.env.*
