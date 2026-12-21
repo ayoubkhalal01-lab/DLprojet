@@ -165,6 +165,81 @@ class TestBackendAPI(unittest.TestCase):
         self.assertEqual(len(dates), 1)
         self.assertEqual(len(vars_99), 1)
 
+    def test_on_demand_ws_lifecycle_and_multiple_clients(self) -> None:
+        ws_client = MarketWebSocketClient(provider="finnhub", symbol="SPY", api_key="test-key")
+        svc = self._make_service(ws_client=ws_client)
+        app = create_app(service=svc)
+
+        start_calls = 0
+        stop_calls = 0
+
+        def fake_start() -> None:
+            nonlocal start_calls
+            start_calls += 1
+            ws_client._state.status = "CONNECTED"
+
+        def fake_stop() -> None:
+            nonlocal stop_calls
+            stop_calls += 1
+            ws_client._state.status = "DISCONNECTED"
+
+        with patch.object(ws_client, "start", side_effect=fake_start), patch.object(
+            ws_client, "stop", side_effect=fake_stop
+        ):
+            with TestClient(app) as client:
+                # Boot with start_ws=False does not start upstream WS prematurely
+                self.assertEqual(start_calls, 0)
+
+                with client.websocket_connect("/ws/market") as ws1:
+                    p1 = ws1.receive_json()
+                    self.assertEqual(p1["websocket"]["status"], "CONNECTED")
+                    self.assertEqual(start_calls, 1)
+
+                    with client.websocket_connect("/ws/market") as ws2:
+                        p2 = ws2.receive_json()
+                        self.assertEqual(p2["websocket"]["status"], "CONNECTED")
+                        self.assertEqual(svc._ws_subscribers, 2)
+                        # Still only stopped when last client disconnects
+                        self.assertEqual(stop_calls, 0)
+
+                    # ws2 disconnected, ws1 still active -> do not stop upstream yet
+                    self.assertEqual(svc._ws_subscribers, 1)
+                    self.assertEqual(stop_calls, 0)
+
+                # Both clients disconnected -> idle on-demand WS is stopped
+                self.assertEqual(svc._ws_subscribers, 0)
+                self.assertEqual(stop_calls, 1)
+
+    def test_ws_upstream_connection_failure_sanitizes_key(self) -> None:
+        import time
+
+        secret = "finnhub-secret-xyz"
+        ws_client = MarketWebSocketClient(
+            provider="finnhub",
+            symbol="SPY",
+            api_key=secret,
+            base_backoff_sec=0.05,
+            max_backoff_sec=0.1,
+        )
+        svc = self._make_service(ws_client=ws_client)
+        app = create_app(service=svc)
+
+        def fail_connect(*args, **kwargs):
+            raise ConnectionError(f"handshake failed for token={secret}")
+
+        with patch("src.streaming.ws_client.websockets.connect", side_effect=fail_connect):
+            with TestClient(app) as client:
+                with client.websocket_connect("/ws/market") as ws:
+                    payload = ws.receive_json()
+                    for _ in range(3):
+                        if payload["websocket"]["status"] == "RECONNECTING":
+                            break
+                        payload = ws.receive_json()
+                    self.assertEqual(payload["websocket"]["status"], "RECONNECTING")
+                    err = payload["websocket"]["last_error"] or ""
+                    self.assertIn("Simulated" if "Simulated" in err else "handshake failed", err)
+                    self.assertNotIn(secret, err)
+
 
 if __name__ == "__main__":
     unittest.main()

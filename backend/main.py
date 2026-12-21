@@ -147,8 +147,9 @@ def create_app(service: RiskMonitorService | None = None) -> FastAPI:
 
     @app.websocket("/ws/market")
     async def ws_market(websocket: WebSocket) -> None:
-        svc: RiskMonitorService = websocket.app.state.risk_service
+        svc: RiskMonitorService = _get_or_init_service(websocket.app)
         await websocket.accept()
+        svc.register_ws_subscriber()
         try:
             while True:
                 await websocket.send_json(svc.get_live_ws_payload())
@@ -157,6 +158,8 @@ def create_app(service: RiskMonitorService | None = None) -> FastAPI:
             return
         except Exception:
             return
+        finally:
+            svc.unregister_ws_subscriber()
 
     return app
 

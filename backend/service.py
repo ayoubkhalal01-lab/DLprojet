@@ -93,6 +93,8 @@ class RiskMonitorService:
 
         self._ws_client = ws_client or self._build_ws_client_from_env()
         self._started = False
+        self._ws_subscribers = 0
+        self._stop_ws_when_idle = not start_ws
 
         # Trigger initial gated prediction if a valid closed daily window & artifacts exist
         self._evaluate_gate_and_predict_locked()
@@ -125,8 +127,23 @@ class RiskMonitorService:
 
     def stop(self) -> None:
         with self._lock:
+            self._ws_subscribers = 0
             self._ws_client.stop()
             self._started = False
+
+    def register_ws_subscriber(self) -> None:
+        """Start the upstream WebSocket on demand when a frontend client connects."""
+        with self._lock:
+            self._ws_subscribers += 1
+            if self._ws_client.api_key:
+                self._ws_client.start()
+
+    def unregister_ws_subscriber(self) -> None:
+        """Decrement active subscribers and stop idle on-demand WS when none remain."""
+        with self._lock:
+            self._ws_subscribers = max(0, self._ws_subscribers - 1)
+            if self._ws_subscribers == 0 and self._stop_ws_when_idle:
+                self._ws_client.stop()
 
     def _maybe_refresh_eod_locked(self) -> None:
         if not self.auto_fetch_eod:
