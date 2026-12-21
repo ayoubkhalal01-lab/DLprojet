@@ -11,6 +11,7 @@ app.py
 render.yaml
 Dockerfile
 .streamlit/
+.python-version
 .venv/
 .venv311/
 __pycache__/
