@@ -13,6 +13,7 @@ import {
   YAxis,
 } from "recharts";
 import { api } from "@/lib/api";
+import { useApiConfig } from "@/lib/api-context";
 import { formatNumber, formatPct, formatTimestampUtc, formatVol } from "@/lib/format";
 import type { EVTRiskResponse } from "@/lib/types";
 import { KpiCard, Panel } from "@/components/KpiCard";
@@ -20,25 +21,30 @@ import { ErrorBanner, InfoBanner, LoadingGrid } from "@/components/StateViews";
 import { StatusBadge } from "@/components/StatusBadge";
 
 export default function EvtRiskPage() {
+  const { refreshTick } = useApiConfig();
   const [data, setData] = useState<EVTRiskResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (signal?: AbortSignal) => {
     setError(null);
     try {
-      const res = await api.evtRisk();
+      const res = await api.evtRisk(signal);
       setData(res);
     } catch (err) {
+      if (signal?.aborted) return;
       setError(err instanceof Error ? err.message : "Failed to load EVT risk analysis.");
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    const controller = new AbortController();
+    setLoading(true);
+    void loadData(controller.signal);
+    return () => controller.abort();
+  }, [loadData, refreshTick]);
 
   const histogramData = useMemo(() => {
     if (!data) return [];
@@ -74,16 +80,16 @@ export default function EvtRiskPage() {
         <div className="flex items-center gap-2.5">
           {evt && <StatusBadge label={`As of ${evt.as_of_date}`} tone="sky" />}
           <button
-            onClick={loadData}
+            onClick={() => void loadData()}
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-navy-850 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-navy-800"
           >
-            <RefreshCw className="h-3.5 w-3.5" />
+            <RefreshCw className="h-3.5 w-3.5 text-orange-400" />
             Refresh
           </button>
         </div>
       </div>
 
-      {error && <ErrorBanner message={error} onRetry={loadData} />}
+      {error && <ErrorBanner message={error} onRetry={() => void loadData()} />}
 
       {data && evt && (
         <>
@@ -101,7 +107,7 @@ export default function EvtRiskPage() {
               value={`${formatPct(evt.var_99, 2)} / ${formatPct(evt.es_99, 2)}`}
               subtitle={`99.5% VaR / ES: ${formatPct(evt.var_995, 2)} / ${formatPct(evt.es_995, 2)}`}
               icon={ShieldAlert}
-              accent="rose"
+              accent="orange"
             />
             <KpiCard
               title="Conditional VaR / ES (99%)"
@@ -116,7 +122,7 @@ export default function EvtRiskPage() {
                   : "No valid LSTM forecast available"
               }
               icon={AlertOctagon}
-              accent="amber"
+              accent="purple"
               unavailable={evt.cond_var_99 === null || evt.cond_es_99 === null}
             />
             <KpiCard
@@ -169,7 +175,7 @@ export default function EvtRiskPage() {
                           {histogramData.map((entry, index) => (
                             <Cell
                               key={`cell-${index}`}
-                              fill={entry.is_exceedance ? "#f43f5e" : "#38bdf8"}
+                              fill={entry.is_exceedance ? "#f97316" : "#22d3ee"}
                               fillOpacity={entry.is_exceedance ? 0.9 : 0.7}
                             />
                           ))}

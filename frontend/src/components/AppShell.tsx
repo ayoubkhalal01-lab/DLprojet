@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -14,8 +14,8 @@ import {
   ShieldAlert,
   X,
 } from "lucide-react";
-import { api } from "@/lib/api";
-import type { HealthResponse } from "@/lib/types";
+import { useApiConfig } from "@/lib/api-context";
+import { ApiConnectionBar } from "./ApiConnectionBar";
 import { StatusBadge, wsStatusTone } from "./StatusBadge";
 
 const NAV_ITEMS = [
@@ -30,36 +30,21 @@ const NAV_ITEMS = [
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [health, setHealth] = useState<HealthResponse | null>(null);
-  const [apiError, setApiError] = useState(false);
+  const { health, connectionStatus } = useApiConfig();
 
-  useEffect(() => {
-    let active = true;
-    const load = async () => {
-      try {
-        const res = await api.health();
-        if (active) {
-          setHealth(res);
-          setApiError(false);
-        }
-      } catch {
-        if (active) setApiError(true);
-      }
-    };
-    load();
-    const id = setInterval(load, 15000);
-    return () => {
-      active = false;
-      clearInterval(id);
-    };
-  }, []);
+  const backendBadge =
+    connectionStatus === "connected"
+      ? { label: "ONLINE", tone: "emerald" as const }
+      : connectionStatus === "connecting"
+        ? { label: "CHECKING", tone: "amber" as const }
+        : { label: "OFFLINE", tone: "rose" as const };
 
   const navContent = (
     <div className="flex h-full flex-col justify-between">
       <div>
         <div className="flex items-center gap-2.5 border-b border-slate-800/80 px-5 py-5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-500/15 border border-sky-500/30">
-            <Activity className="h-4 w-4 text-sky-400" />
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-cyan-500/15 border border-cyan-500/30">
+            <Activity className="h-4 w-4 text-cyan-400" />
           </div>
           <div>
             <div className="text-sm font-semibold tracking-tight text-slate-100">
@@ -79,9 +64,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 key={item.href}
                 href={item.href}
                 onClick={() => setMobileOpen(false)}
-                className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+                className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-150 ${
                   isActive
-                    ? "bg-sky-500/15 text-sky-300 border border-sky-500/30"
+                    ? "bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 shadow-sm shadow-cyan-950/30"
                     : "text-slate-400 hover:bg-navy-800/70 hover:text-slate-200 border border-transparent"
                 }`}
               >
@@ -96,10 +81,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="border-t border-slate-800/80 p-4 text-xs space-y-2.5">
         <div className="flex items-center justify-between">
           <span className="text-slate-400">Backend API</span>
-          <StatusBadge
-            label={apiError ? "OFFLINE" : health ? "ONLINE" : "CHECKING"}
-            tone={apiError ? "rose" : health ? "emerald" : "slate"}
-          />
+          <StatusBadge label={backendBadge.label} tone={backendBadge.tone} />
         </div>
         <div className="flex items-center justify-between">
           <span className="text-slate-400">SPY Stream</span>
@@ -112,11 +94,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="flex items-center justify-between">
           <span className="text-slate-400">LSTM Artifacts</span>
           <StatusBadge
-            label={health?.model_artifacts.available ? "READY" : "UNAVAILABLE"}
-            tone={health?.model_artifacts.available ? "emerald" : "rose"}
+            label={
+              health
+                ? health.model_artifacts.available
+                  ? "READY"
+                  : "UNAVAILABLE"
+                : "UNKNOWN"
+            }
+            tone={
+              health ? (health.model_artifacts.available ? "purple" : "rose") : "slate"
+            }
           />
         </div>
-        <div className="pt-1 text-[11px] text-slate-500">
+        <div className="pt-1 text-[11px] text-slate-500 font-mono">
           ^GSPC EOD: {health?.latest_closed_date ?? "—"}
         </div>
       </div>
@@ -154,7 +144,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="flex-1 min-w-0 flex flex-col">
         <header className="lg:hidden flex items-center justify-between border-b border-slate-800/80 bg-navy-900/95 px-4 py-3 sticky top-0 z-30">
           <div className="flex items-center gap-2">
-            <Activity className="h-4 w-4 text-sky-400" />
+            <Activity className="h-4 w-4 text-cyan-400" />
             <span className="text-sm font-semibold">S&amp;P 500 Risk Desk</span>
           </div>
           <button
@@ -165,6 +155,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Menu className="h-4 w-4" />
           </button>
         </header>
+
+        <ApiConnectionBar />
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
           {children}

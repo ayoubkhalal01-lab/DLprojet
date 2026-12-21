@@ -12,15 +12,17 @@ import {
   YAxis,
 } from "recharts";
 import { api, getWebSocketUrl } from "@/lib/api";
+import { useApiConfig } from "@/lib/api-context";
 import { formatNumber, formatTimestampUtc } from "@/lib/format";
 import type { IntradayBar, LiveWsPayload, MarketTick, StreamTelemetry } from "@/lib/types";
 import { KpiCard, Panel } from "@/components/KpiCard";
 import { ErrorBanner, InfoBanner, LoadingGrid } from "@/components/StateViews";
 import { StatusBadge, wsStatusTone } from "@/components/StatusBadge";
 
-type ClientSocketState = "CONNECTING" | "OPEN" | "CLOSED" | "ERROR";
+type ClientSocketState = "CONNECTING" | "CONNECTED" | "DISCONNECTED";
 
 export default function LiveMarketPage() {
+  const { apiBaseUrl, refreshTick } = useApiConfig();
   const [telemetry, setTelemetry] = useState<StreamTelemetry | null>(null);
   const [intradayBar, setIntradayBar] = useState<IntradayBar | null>(null);
   const [ticks, setTicks] = useState<MarketTick[]>([]);
@@ -31,40 +33,59 @@ export default function LiveMarketPage() {
 
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const retryCountRef = useRef<number>(0);
+  const unmountedRef = useRef<boolean>(false);
 
-  const loadSnapshot = useCallback(async () => {
+  const loadSnapshot = useCallback(async (signal?: AbortSignal) => {
     setError(null);
     try {
-      const res = await api.marketHistory({ range: "1M", maxPoints: 60 });
+      const res = await api.marketHistory({ range: "1M", maxPoints: 60 }, signal);
       setTelemetry(res.websocket);
       setIntradayBar(res.intraday_bar);
       setTicks(res.recent_ticks);
     } catch (err) {
+      if (signal?.aborted) return;
       setError(err instanceof Error ? err.message : "Failed to load live market snapshot.");
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, []);
 
   const connectWebSocket = useCallback(() => {
+    if (unmountedRef.current) return;
     if (reconnectTimerRef.current) {
       clearTimeout(reconnectTimerRef.current);
       reconnectTimerRef.current = null;
     }
     if (wsRef.current) {
-      wsRef.current.close();
+      if (
+        wsRef.current.readyState === WebSocket.OPEN ||
+        wsRef.current.readyState === WebSocket.CONNECTING
+      ) {
+        wsRef.current.onclose = null;
+        wsRef.current.close();
+      }
       wsRef.current = null;
     }
 
     setClientWsState("CONNECTING");
-    const ws = new WebSocket(getWebSocketUrl());
+    let ws: WebSocket;
+    try {
+      ws = new WebSocket(getWebSocketUrl(apiBaseUrl));
+    } catch {
+      setClientWsState("DISCONNECTED");
+      return;
+    }
     wsRef.current = ws;
 
     ws.onopen = () => {
-      setClientWsState("OPEN");
+      if (unmountedRef.current) return;
+      retryCountRef.current = 0;
+      setClientWsState("CONNECTED");
     };
 
     ws.onmessage = (event) => {
+      if (unmountedRef.current) return;
       try {
         const payload = JSON.parse(event.data) as LiveWsPayload;
         setTelemetry(payload.websocket);
@@ -78,25 +99,42 @@ export default function LiveMarketPage() {
     };
 
     ws.onerror = () => {
-      setClientWsState("ERROR");
+      if (!unmountedRef.current) {
+        setClientWsState("DISCONNECTED");
+      }
     };
 
     ws.onclose = () => {
-      setClientWsState("CLOSED");
+      wsRef.current = null;
+      if (unmountedRef.current) return;
+      setClientWsState("DISCONNECTED");
+      const attempt = retryCountRef.current;
+      retryCountRef.current += 1;
+      const delayMs = Math.min(2000 * Math.pow(2, Math.min(attempt, 4)), 30000);
       reconnectTimerRef.current = setTimeout(() => {
         connectWebSocket();
-      }, 3000);
+      }, delayMs);
     };
-  }, []);
+  }, [apiBaseUrl]);
 
   useEffect(() => {
-    loadSnapshot();
+    unmountedRef.current = false;
+    const controller = new AbortController();
+    retryCountRef.current = 0;
+    setLoading(true);
+    void loadSnapshot(controller.signal);
     connectWebSocket();
     return () => {
+      unmountedRef.current = true;
+      controller.abort();
       if (reconnectTimerRef.current) clearTimeout(reconnectTimerRef.current);
-      if (wsRef.current) wsRef.current.close();
+      if (wsRef.current) {
+        wsRef.current.onclose = null;
+        wsRef.current.close();
+        wsRef.current = null;
+      }
     };
-  }, [loadSnapshot, connectWebSocket]);
+  }, [loadSnapshot, connectWebSocket, refreshTick]);
 
   if (loading && !telemetry) {
     return (
@@ -125,8 +163,8 @@ export default function LiveMarketPage() {
         <div className="flex flex-wrap items-center gap-2.5">
           <StatusBadge
             label={`UI Socket: ${clientWsState}`}
-            tone={clientWsState === "OPEN" ? "emerald" : clientWsState === "CONNECTING" ? "amber" : "rose"}
-            pulse={clientWsState === "OPEN"}
+            tone={clientWsState === "CONNECTED" ? "emerald" : clientWsState === "CONNECTING" ? "amber" : "rose"}
+            pulse={clientWsState === "CONNECTED"}
           />
           {telemetry && (
             <StatusBadge
@@ -136,7 +174,10 @@ export default function LiveMarketPage() {
             />
           )}
           <button
-            onClick={connectWebSocket}
+            onClick={() => {
+              retryCountRef.current = 0;
+              connectWebSocket();
+            }}
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-navy-850 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-navy-800"
           >
             <RefreshCw className="h-3.5 w-3.5" />
@@ -145,7 +186,7 @@ export default function LiveMarketPage() {
         </div>
       </div>
 
-      {error && <ErrorBanner message={error} onRetry={loadSnapshot} />}
+      {error && <ErrorBanner message={error} onRetry={() => void loadSnapshot()} />}
 
       {telemetry?.status === "NO_API_KEY" && (
         <InfoBanner
@@ -218,7 +259,7 @@ export default function LiveMarketPage() {
           title="Stream Connection"
           value={telemetry?.status ?? "UNKNOWN"}
           subtitle={`Reconnects: ${telemetry?.reconnect_attempts ?? 0} · Last frame: ${formatTimestampUtc(lastServerTs)}`}
-          icon={clientWsState === "OPEN" ? Wifi : WifiOff}
+          icon={clientWsState === "CONNECTED" ? Wifi : WifiOff}
           accent={telemetry?.status === "CONNECTED" ? "emerald" : "slate"}
         />
       </div>

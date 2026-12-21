@@ -1,20 +1,24 @@
 import React from "react";
 
-type BadgeTone = "emerald" | "amber" | "rose" | "sky" | "slate";
+type BadgeTone = "emerald" | "amber" | "orange" | "purple" | "rose" | "sky" | "slate";
 
 const TONE_MAP: Record<BadgeTone, string> = {
   emerald: "bg-emerald-500/10 text-emerald-300 border-emerald-500/30",
   amber: "bg-amber-500/10 text-amber-300 border-amber-500/30",
+  orange: "bg-orange-500/10 text-orange-300 border-orange-500/30",
+  purple: "bg-violet-500/10 text-violet-300 border-violet-500/30",
   rose: "bg-rose-500/10 text-rose-300 border-rose-500/30",
-  sky: "bg-sky-500/10 text-sky-300 border-sky-500/30",
+  sky: "bg-cyan-500/10 text-cyan-300 border-cyan-500/30",
   slate: "bg-slate-500/10 text-slate-300 border-slate-700",
 };
 
 const DOT_MAP: Record<BadgeTone, string> = {
   emerald: "bg-emerald-400",
   amber: "bg-amber-400",
+  orange: "bg-orange-400",
+  purple: "bg-violet-400",
   rose: "bg-rose-400",
-  sky: "bg-sky-400",
+  sky: "bg-cyan-400",
   slate: "bg-slate-400",
 };
 

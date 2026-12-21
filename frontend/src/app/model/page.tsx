@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Cpu, Database, FileCheck2, Layers, RefreshCw } from "lucide-react";
 import { api } from "@/lib/api";
+import { useApiConfig } from "@/lib/api-context";
 import { formatBytes, formatVol } from "@/lib/format";
 import type { ModelMetricsResponse } from "@/lib/types";
 import { KpiCard, Panel } from "@/components/KpiCard";
@@ -10,25 +11,30 @@ import { ErrorBanner, InfoBanner, LoadingGrid } from "@/components/StateViews";
 import { StatusBadge } from "@/components/StatusBadge";
 
 export default function ModelPerformancePage() {
+  const { refreshTick } = useApiConfig();
   const [data, setData] = useState<ModelMetricsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (signal?: AbortSignal) => {
     setError(null);
     try {
-      const res = await api.modelMetrics();
+      const res = await api.modelMetrics(signal);
       setData(res);
     } catch (err) {
+      if (signal?.aborted) return;
       setError(err instanceof Error ? err.message : "Failed to load model metadata.");
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    const controller = new AbortController();
+    setLoading(true);
+    void loadData(controller.signal);
+    return () => controller.abort();
+  }, [loadData, refreshTick]);
 
   if (loading && !data) {
     return (
@@ -58,16 +64,16 @@ export default function ModelPerformancePage() {
             />
           )}
           <button
-            onClick={loadData}
+            onClick={() => void loadData()}
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-navy-850 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-navy-800"
           >
-            <RefreshCw className="h-3.5 w-3.5" />
+            <RefreshCw className="h-3.5 w-3.5 text-violet-400" />
             Refresh
           </button>
         </div>
       </div>
 
-      {error && <ErrorBanner message={error} onRetry={loadData} />}
+      {error && <ErrorBanner message={error} onRetry={() => void loadData()} />}
 
       {data && (
         <>
@@ -93,7 +99,7 @@ export default function ModelPerformancePage() {
               value={data.model_artifacts.available ? "READY" : "UNAVAILABLE"}
               subtitle={data.model_artifacts.reason}
               icon={Cpu}
-              accent={data.model_artifacts.available ? "emerald" : "rose"}
+              accent={data.model_artifacts.available ? "purple" : "rose"}
               unavailable={!data.model_artifacts.available}
             />
             <KpiCard

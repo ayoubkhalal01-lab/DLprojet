@@ -12,6 +12,7 @@ import {
   YAxis,
 } from "recharts";
 import { api } from "@/lib/api";
+import { useApiConfig } from "@/lib/api-context";
 import { formatNumber, formatPct, formatVol } from "@/lib/format";
 import type { MarketHistoryResponse } from "@/lib/types";
 import { KpiCard, Panel } from "@/components/KpiCard";
@@ -21,6 +22,7 @@ import { StatusBadge, wsStatusTone } from "@/components/StatusBadge";
 const RANGES = ["1M", "3M", "6M", "1Y", "3Y", "5Y", "MAX"] as const;
 
 export default function MarketAnalysisPage() {
+  const { refreshTick } = useApiConfig();
   const [rangeKey, setRangeKey] = useState<string>("1Y");
   const [startDate, setStartDate] = useState<string>("");
   const [endDate, setEndDate] = useState<string>("");
@@ -28,29 +30,39 @@ export default function MarketAnalysisPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const loadHistory = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await api.marketHistory({
-        range: rangeKey,
-        start: startDate || undefined,
-        end: endDate || undefined,
-        maxPoints: 1200,
-      });
-      setData(res);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load market history.");
-    } finally {
-      setLoading(false);
-    }
-  }, [rangeKey, startDate, endDate]);
+  const loadHistory = useCallback(
+    async (signal?: AbortSignal) => {
+      setLoading(true);
+      setError(null);
+      try {
+        const res = await api.marketHistory(
+          {
+            range: rangeKey,
+            start: startDate || undefined,
+            end: endDate || undefined,
+            maxPoints: 1200,
+          },
+          signal
+        );
+        setData(res);
+      } catch (err) {
+        if (signal?.aborted) return;
+        setError(err instanceof Error ? err.message : "Failed to load market history.");
+      } finally {
+        if (!signal?.aborted) setLoading(false);
+      }
+    },
+    [rangeKey, startDate, endDate]
+  );
 
   useEffect(() => {
-    loadHistory();
-  }, [loadHistory]);
+    const controller = new AbortController();
+    void loadHistory(controller.signal);
+    return () => controller.abort();
+  }, [loadHistory, refreshTick]);
 
   const latest = data?.daily[data.daily.length - 1];
+  const isPositive = (latest?.log_return ?? 0) >= 0;
 
   return (
     <div className="space-y-6">
@@ -74,7 +86,7 @@ export default function MarketAnalysisPage() {
                 }}
                 className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                   rangeKey === r && !startDate && !endDate
-                    ? "bg-sky-500/20 text-sky-300 border border-sky-500/30"
+                    ? "bg-cyan-500/20 text-cyan-300 border border-cyan-500/30"
                     : "text-slate-400 hover:text-slate-200"
                 }`}
               >
@@ -103,7 +115,7 @@ export default function MarketAnalysisPage() {
         </div>
       </div>
 
-      {error && <ErrorBanner message={error} onRetry={loadHistory} />}
+      {error && <ErrorBanner message={error} onRetry={() => void loadHistory()} />}
 
       {loading && !data ? (
         <LoadingGrid cards={4} />
@@ -121,13 +133,13 @@ export default function MarketAnalysisPage() {
                 title="Daily Log Return"
                 value={latest ? formatPct(latest.log_return, 3) : "Unavailable"}
                 subtitle={`Simple return: ${latest ? formatPct(latest.simple_return, 3) : "Unavailable"}`}
-                accent="emerald"
+                accent={isPositive ? "emerald" : "rose"}
               />
               <KpiCard
                 title="Rolling 20d Vol"
                 value={latest ? formatVol(latest.rolling_vol_20d, 6) : "Unavailable"}
                 subtitle={`MA20: ${latest ? formatNumber(latest.ma_20, 2) : "—"}`}
-                accent="amber"
+                accent="orange"
               />
               <KpiCard
                 title="SPY Intraday Live"
@@ -160,9 +172,9 @@ export default function MarketAnalysisPage() {
                         fontSize: "12px",
                       }}
                     />
-                    <Line type="monotone" dataKey="close" name="^GSPC Close" stroke="#38bdf8" dot={false} strokeWidth={2} isAnimationActive={false} />
-                    <Line type="monotone" dataKey="ma_20" name="MA 20" stroke="#f59e0b" dot={false} strokeWidth={1.5} isAnimationActive={false} />
-                    <Line type="monotone" dataKey="ma_50" name="MA 50" stroke="#a855f7" dot={false} strokeWidth={1.5} isAnimationActive={false} />
+                    <Line type="monotone" dataKey="close" name="^GSPC Close" stroke="#22d3ee" dot={false} strokeWidth={2} />
+                    <Line type="monotone" dataKey="ma_20" name="MA 20" stroke="#f97316" dot={false} strokeWidth={1.5} />
+                    <Line type="monotone" dataKey="ma_50" name="MA 50" stroke="#a855f7" dot={false} strokeWidth={1.5} />
                   </ComposedChart>
                 </ResponsiveContainer>
               </div>
@@ -184,8 +196,8 @@ export default function MarketAnalysisPage() {
                           fontSize: "12px",
                         }}
                       />
-                      <Line type="monotone" dataKey="rolling_vol_20d" name="Rolling Vol 20d" stroke="#f59e0b" dot={false} strokeWidth={2} isAnimationActive={false} />
-                      <Line type="monotone" dataKey="log_return" name="Log Return" stroke="#34d399" dot={false} strokeWidth={1} isAnimationActive={false} />
+                      <Line type="monotone" dataKey="rolling_vol_20d" name="Rolling Vol 20d" stroke="#f97316" dot={false} strokeWidth={2} />
+                      <Line type="monotone" dataKey="log_return" name="Log Return" stroke="#34d399" dot={false} strokeWidth={1} />
                     </LineChart>
                   </ResponsiveContainer>
                 </div>
@@ -222,7 +234,7 @@ export default function MarketAnalysisPage() {
                             fontSize: "12px",
                           }}
                         />
-                        <Line type="monotone" dataKey="price" name="SPY Price" stroke="#38bdf8" dot={false} strokeWidth={2} />
+                        <Line type="monotone" dataKey="price" name="SPY Price" stroke="#22d3ee" dot={false} strokeWidth={2} />
                       </LineChart>
                     </ResponsiveContainer>
                   </div>

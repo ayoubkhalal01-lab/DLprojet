@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { RefreshCw } from "lucide-react";
 import {
   CartesianGrid,
   ComposedChart,
@@ -12,6 +13,7 @@ import {
   YAxis,
 } from "recharts";
 import { api } from "@/lib/api";
+import { useApiConfig } from "@/lib/api-context";
 import { formatTimestampUtc, formatVol } from "@/lib/format";
 import type { LSTMPredictionResponse } from "@/lib/types";
 import { KpiCard, Panel } from "@/components/KpiCard";
@@ -19,25 +21,30 @@ import { ErrorBanner, InfoBanner, LoadingGrid } from "@/components/StateViews";
 import { StatusBadge, freshnessTone } from "@/components/StatusBadge";
 
 export default function LstmForecastPage() {
+  const { refreshTick } = useApiConfig();
   const [data, setData] = useState<LSTMPredictionResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (signal?: AbortSignal) => {
     setError(null);
     try {
-      const res = await api.lstmPrediction(252);
+      const res = await api.lstmPrediction(252, signal);
       setData(res);
     } catch (err) {
+      if (signal?.aborted) return;
       setError(err instanceof Error ? err.message : "Failed to load LSTM forecast.");
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    const controller = new AbortController();
+    setLoading(true);
+    void loadData(controller.signal);
+    return () => controller.abort();
+  }, [loadData, refreshTick]);
 
   const chartSeries = useMemo(() => {
     if (!data) return [];
@@ -71,15 +78,24 @@ export default function LstmForecastPage() {
             Strictly gated on closed daily ^GSPC bars with exact 60-day window and original scalers.
           </p>
         </div>
-        {data && (
-          <StatusBadge
-            label={data.freshness.label}
-            tone={freshnessTone(data.freshness.label)}
-          />
-        )}
+        <div className="flex items-center gap-2.5">
+          {data && (
+            <StatusBadge
+              label={data.freshness.label}
+              tone={freshnessTone(data.freshness.label)}
+            />
+          )}
+          <button
+            onClick={() => void loadData()}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-navy-850 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-navy-800"
+          >
+            <RefreshCw className="h-3.5 w-3.5 text-violet-400" />
+            Refresh
+          </button>
+        </div>
       </div>
 
-      {error && <ErrorBanner message={error} onRetry={loadData} />}
+      {error && <ErrorBanner message={error} onRetry={() => void loadData()} />}
 
       {data && (
         <>
@@ -102,7 +118,7 @@ export default function LstmForecastPage() {
                   ? `Target EOD date: ${data.prediction.target_date}`
                   : "No valid prediction executed"
               }
-              accent="amber"
+              accent="purple"
               unavailable={!data.prediction}
             />
             <KpiCard
@@ -139,7 +155,7 @@ export default function LstmForecastPage() {
 
           <Panel
             title="Observed Realized Volatility vs Gated LSTM Prediction"
-            subtitle="Orange line: observed 20-day rolling volatility (^GSPC EOD). Amber marker: real gated LSTM forecast (no backfilled fake predictions)."
+            subtitle="Cyan line: observed 20-day rolling volatility (^GSPC EOD). Purple marker: real gated LSTM forecast (no backfilled fake predictions)."
           >
             <div className="h-80 w-full">
               <ResponsiveContainer width="100%" height="100%">
@@ -159,27 +175,25 @@ export default function LstmForecastPage() {
                     type="monotone"
                     dataKey="observed_vol"
                     name="Observed Rolling Vol (20d)"
-                    stroke="#38bdf8"
+                    stroke="#22d3ee"
                     dot={false}
                     strokeWidth={2}
-                    isAnimationActive={false}
                   />
                   <Line
                     type="monotone"
                     dataKey="predicted_vol"
                     name="LSTM Predicted Vol (20d)"
-                    stroke="#f59e0b"
-                    dot={{ r: 5, fill: "#f59e0b" }}
+                    stroke="#a855f7"
+                    dot={{ r: 5, fill: "#a855f7" }}
                     connectNulls={false}
-                    isAnimationActive={false}
                   />
                   {data.prediction && (
                     <ReferenceDot
                       x={data.prediction.target_date}
                       y={data.prediction.predicted_vol_20d}
                       r={6}
-                      fill="#f59e0b"
-                      stroke="#fef3c7"
+                      fill="#a855f7"
+                      stroke="#f3e8ff"
                     />
                   )}
                 </ComposedChart>
@@ -206,7 +220,7 @@ export default function LstmForecastPage() {
                     {data.prediction_history.map((p, idx) => (
                       <tr key={`${p.target_date}-${idx}`}>
                         <td className="py-2.5 pr-4 font-mono text-slate-200">{p.target_date}</td>
-                        <td className="py-2.5 pr-4 font-mono text-amber-300 tabular-nums">
+                        <td className="py-2.5 pr-4 font-mono text-violet-300 tabular-nums">
                           {formatVol(p.predicted_vol_20d, 6)}
                         </td>
                         <td className="py-2.5 pr-4 font-mono text-slate-300">
